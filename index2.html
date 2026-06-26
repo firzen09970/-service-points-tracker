@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本外島資積分計算與暫緩交流檢視器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons for premium feel -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for clean visual */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-12">
+
+    <!-- Header Navigation -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50 transition-colors">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-primary-100 dark:bg-primary-800/50 rounded-lg text-primary-600 dark:text-primary-100">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg md:text-xl tracking-tight">本外島資積分與暫緩交流檢視器</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">積分計算 × 5大暫緩交流資格對照</p>
+                </div>
+            </div>
+            <button id="themeToggle" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors" title="切換深淺主題">
+                <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 mt-6 space-y-6">
+        
+        <!-- Formula Explanation Card -->
+        <div class="bg-gradient-to-r from-primary-600 to-sky-700 text-white rounded-2xl p-5 md:p-6 shadow-lg shadow-primary-600/10 relative overflow-hidden">
+            <div class="absolute right-0 bottom-0 translate-x-10 translate-y-10 opacity-10 pointer-events-none">
+                <i data-lucide="award" class="w-64 h-64"></i>
+            </div>
+            <h2 class="font-semibold text-lg mb-3 flex items-center gap-2">
+                <i data-lucide="info" class="w-5 h-5"></i> 積分計算公式說明
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-primary-100">
+                <div class="space-y-2">
+                    <p>1. <strong>年資標準</strong>：每完整 1 年計 <span class="text-white font-bold underline">5,000 分</span>。</p>
+                    <p>2. <strong>月份折算</strong>：依「<span class="text-white font-bold">5,000 ÷ 12 × 月數</span>」計算年資（即每個月為 $416.6667$ 分）。</p>
+                </div>
+                <div class="space-y-2 border-t md:border-t-0 md:border-l border-white/20 pt-3 md:pt-0 md:pl-4">
+                    <p>3. <strong>加總四捨五入</strong>：年資與月折算加總後，精確取至<span class="text-white font-bold underline">小數點後第四位四捨五入</span>。</p>
+                    <p class="text-xs mt-2 bg-white/20 text-white px-2 py-1 rounded">
+                        <strong>範例</strong>：下士起算至 114.9.30 共 14 年 5 月 ➔ 14 + (5 ÷ 12) = 14.4167 年 ➔ 14.4167 × 5000 = 72,083.5 分
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calculator & Exemption Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- LEFT COLUMN: Calculator & Results (7 cols) -->
+            <div class="lg:col-span-7 space-y-6">
+                <!-- Input Form -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+                    <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                        <i data-lucide="sliders" class="w-5 h-5 text-primary-600"></i> 輸入資歷資料
+                    </h3>
+
+                    <!-- Date Mode Picker -->
+                    <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                        <button id="btnModeDate" class="flex-1 py-2 text-sm font-medium rounded-lg bg-white dark:bg-slate-800 shadow-sm text-primary-600 dark:text-primary-100 transition-all">
+                            依起迄日期計算
+                        </button>
+                        <button id="btnModeDirect" class="flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 transition-all">
+                            直接輸入年/月數
+                        </button>
+                    </div>
+
+                    <!-- Mode 1: Date Range inputs -->
+                    <div id="dateRangeInputs" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                                    晉任下士日期 (起算)
+                                </label>
+                                <input type="date" id="startDate" value="2011-04-30" 
+                                    class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-600 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                                    結算日期 (截止)
+                                </label>
+                                <input type="date" id="endDate" value="2025-09-30" 
+                                    class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-600 transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Shortcut Quarter Buttons -->
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-400 mb-2">結算季度快捷鍵 (以 2025 示例，可自動切換年份)</span>
+                            <div class="grid grid-cols-4 gap-2">
+                                <button onclick="setQuarter(3)" class="py-1.5 px-2 bg-slate-100 dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-primary-900/30 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary-600 transition-all">
+                                    Q1 (3/31)
+                                </button>
+                                <button onclick="setQuarter(6)" class="py-1.5 px-2 bg-slate-100 dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-primary-900/30 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary-600 transition-all">
+                                    Q2 (6/30)
+                                </button>
+                                <button onclick="setQuarter(9)" class="py-1.5 px-2 bg-primary-100 dark:bg-primary-900/40 text-xs rounded-lg border border-primary-200 dark:border-primary-800 text-primary-700 dark:text-primary-300 transition-all">
+                                    Q3 (9/30)
+                                </button>
+                                <button onclick="setQuarter(12)" class="py-1.5 px-2 bg-slate-100 dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-primary-900/30 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary-600 transition-all">
+                                    Q4 (12/31)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mode 2: Direct Manual Inputs -->
+                    <div id="directInputs" class="space-y-4 hidden">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                                    服務年數 (整年)
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="manualYears" value="14" min="0" max="60"
+                                        class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-4 pr-10 py-3 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-600 transition-all">
+                                    <span class="absolute right-4 top-3.5 text-sm text-slate-400">年</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                                    剩餘月數 (不滿一年)
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="manualMonths" value="5" min="0" max="11"
+                                        class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-4 pr-10 py-3 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-600 transition-all">
+                                    <span class="absolute right-4 top-3.5 text-sm text-slate-400">月</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Extra adjustments -->
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-700/50">
+                        <button id="toggleAdvance" class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 hover:text-primary-600 transition-colors">
+                            <i data-lucide="chevron-right" class="w-4 h-4 transform transition-transform" id="advanceChevron"></i> 
+                            進階扣除或加分設定（如留停、優待加分等）
+                        </button>
+                        <div id="advancePanel" class="mt-4 space-y-4 hidden">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">扣除年資 (例如留停)</label>
+                                    <div class="relative">
+                                        <input type="number" id="deductMonths" value="0" min="0" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-800 dark:text-white">
+                                        <span class="absolute right-3 top-2.5 text-xs text-slate-400">個月</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">手動微調積分</label>
+                                    <div class="relative">
+                                        <input type="number" id="extraPoints" value="0" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-800 dark:text-white">
+                                        <span class="absolute right-3 top-2.5 text-xs text-slate-400">分</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Result Card -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                            <i data-lucide="trending-up" class="w-5 h-5 text-emerald-500"></i> 計算結果
+                        </h3>
+                    </div>
+
+                    <!-- Exemption Status Alert inside Result -->
+                    <div id="exemptionNotice" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 rounded-xl p-4 flex items-start gap-3 transition-all">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 mt-0.5 flex-shrink-0 text-amber-500"></i>
+                        <div>
+                            <span class="font-bold block">💡 經自我評估：符合「暫緩交流」豁免資格！</span>
+                            <span class="text-xs">（您已勾選右側的相關免交流豁免條款，請備妥相關佐證資料向人事部門申請核定。）</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Main big number -->
+                    <div class="bg-slate-50 dark:bg-slate-900 rounded-2xl p-5 text-center border border-slate-100 dark:border-slate-800">
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">本外島資積分總計</span>
+                        <div class="text-3xl md:text-4xl font-black text-primary-600 dark:text-primary-400 tracking-tight" id="resultScore">
+                            0.0000
+                        </div>
+                        <span class="text-xs text-slate-400 block mt-2" id="resultYearText">
+                            計：0 年 0 月 (等同 0.0000 年)
+                        </span>
+                    </div>
+
+                    <!-- Step details breakdown -->
+                    <div class="space-y-3 text-sm border-t border-slate-100 dark:border-slate-700/50 pt-4">
+                        <h4 class="font-semibold text-xs uppercase tracking-wider text-slate-400">計算公式拆解：</h4>
+                        <div class="space-y-2 font-mono text-xs text-slate-600 dark:text-slate-300">
+                            <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 p-2 rounded">
+                                <span>1. 服務總年資：</span>
+                                <span id="formulaStep1" class="font-bold text-slate-800 dark:text-slate-200">0 年 0 月</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 p-2 rounded">
+                                <span>2. 折算總年數：</span>
+                                <span id="formulaStep2" class="font-bold text-slate-800 dark:text-slate-200">0.0000 年</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 p-2 rounded">
+                                <span>3. 乘算及四捨五入：</span>
+                                <span id="formulaStep3" class="font-bold text-slate-800 dark:text-slate-200">0.0000 × 5000</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action buttons -->
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-700/50 flex gap-2">
+                        <button id="btnSave" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm shadow-emerald-600/10">
+                            <i data-lucide="bookmark" class="w-4 h-4"></i> 紀錄此筆
+                        </button>
+                        <button id="btnCopy" class="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all" title="複製結果">
+                            <i data-lucide="copy" class="w-4 h-4" id="copyIcon"></i> <span id="copyText">複製結果</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Exemption Qualifications (5 cols) -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                            <i data-lucide="shield-alert" class="w-5 h-5 text-amber-500"></i> 暫緩交流資格自我檢視
+                        </h3>
+                        <span class="text-[10px] bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded font-semibold">
+                            免交流豁免權
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mb-4">請勾選以下符合您自身狀況的豁免或暫緩交流條件：</p>
+
+                    <!-- Checkbox list -->
+                    <div class="space-y-4">
+                        <!-- Rule 1 -->
+                        <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-all cursor-pointer" onclick="toggleCheck('ex1')">
+                            <div class="flex items-center h-5">
+                                <input id="ex1" type="checkbox" class="w-4.5 h-4.5 text-primary-600 border-slate-300 rounded focus:ring-primary-500 focus:ring-2 cursor-pointer" onclick="event.stopPropagation(); checkExemptions();">
+                            </div>
+                            <div class="text-xs leading-5">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 block">1. 父母均年滿65歲同住照顧</span>
+                                <span class="text-slate-500 dark:text-slate-400">父母雙方均年滿65歲（含）以上，當事人與父母同住，且配偶、兄弟姊妹均「無法或確須」由您扶養照顧。</span>
+                            </div>
+                        </div>
+
+                        <!-- Rule 2 -->
+                        <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-all cursor-pointer" onclick="toggleCheck('ex2')">
+                            <div class="flex items-center h-5">
+                                <input id="ex2" type="checkbox" class="w-4.5 h-4.5 text-primary-600 border-slate-300 rounded focus:ring-primary-500 focus:ring-2 cursor-pointer" onclick="event.stopPropagation(); checkExemptions();">
+                            </div>
+                            <div class="text-xs leading-5">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 block">2. 家屬具特殊醫療/照護證明</span>
+                                <span class="text-slate-500 dark:text-slate-400">父母、配偶或子女一方具備以下情形其一，且兄弟姊妹無法扶養照顧者：</span>
+                                <div class="mt-1.5 flex flex-wrap gap-1">
+                                    <span class="bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 px-1.5 py-0.5 rounded text-[10px] border border-blue-100 dark:border-blue-900">(1) 身心障礙證明</span>
+                                    <span class="bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-300 px-1.5 py-0.5 rounded text-[10px] border border-red-100 dark:border-red-900">(2) 重大傷病證明</span>
+                                    <span class="bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-300 px-1.5 py-0.5 rounded text-[10px] border border-amber-100 dark:border-amber-900">(3) 辦理長照證明</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Rule 3 -->
+                        <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-all cursor-pointer" onclick="toggleCheck('ex3')">
+                            <div class="flex items-center h-5">
+                                <input id="ex3" type="checkbox" class="w-4.5 h-4.5 text-primary-600 border-slate-300 rounded focus:ring-primary-500 focus:ring-2 cursor-pointer" onclick="event.stopPropagation(); checkExemptions();">
+                            </div>
+                            <div class="text-xs leading-5">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 block">3. 兩名以上家屬均在營服役</span>
+                                <span class="text-slate-500 dark:text-slate-400">配偶、兄弟姊妹「兩人（含）以上」，均在營服役（不論軍種）。</span>
+                            </div>
+                        </div>
+
+                        <!-- Rule 4 -->
+                        <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-all cursor-pointer" onclick="toggleCheck('ex4')">
+                            <div class="flex items-center h-5">
+                                <input id="ex4" type="checkbox" class="w-4.5 h-4.5 text-primary-600 border-slate-300 rounded focus:ring-primary-500 focus:ring-2 cursor-pointer" onclick="event.stopPropagation(); checkExemptions();">
+                            </div>
+                            <div class="text-xs leading-5">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 block">4. 單親/困苦確須獨自撫養子女</span>
+                                <span class="text-slate-500 dark:text-slate-400">育有未成年子女，且配偶亡故、失蹤、離異、身心障礙、服刑中，確須由當事人獨自撫養照顧。</span>
+                            </div>
+                        </div>
+
+                        <!-- Rule 5 -->
+                        <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-all cursor-pointer" onclick="toggleCheck('ex5')">
+                            <div class="flex items-center h-5">
+                                <input id="ex5" type="checkbox" class="w-4.5 h-4.5 text-primary-600 border-slate-300 rounded focus:ring-primary-500 focus:ring-2 cursor-pointer" onclick="event.stopPropagation(); checkExemptions();">
+                            </div>
+                            <div class="text-xs leading-5">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 block">5. 家屬已在外島服務</span>
+                                <span class="text-slate-500 dark:text-slate-400">配偶、兄弟姊妹（不論軍種），其中已有一員正在外島服務。</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700/50 text-[11px] text-slate-400 leading-relaxed flex items-center gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                    <span>提醒：暫緩交流資格依人事令與佐證文件為準，本網頁僅提供自主檢視參考。</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- History Records -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                    <i data-lucide="history" class="w-5 h-5 text-amber-500"></i> 計算歷史與比較
+                </h3>
+                <button id="btnClearHistory" class="text-xs text-red-500 hover:text-red-600 flex items-center gap-1 transition-colors">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 清空紀錄
+                </button>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 font-medium">
+                            <th class="py-3 px-2">類型/期間</th>
+                            <th class="py-3 px-2">折算年資</th>
+                            <th class="py-3 px-2 text-center">暫緩交流資格</th>
+                            <th class="py-3 px-2 text-right">積分結果</th>
+                            <th class="py-3 px-2 text-center w-16">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyList" class="divide-y divide-slate-100 dark:divide-slate-800">
+                        <!-- History rows will be dynamically inserted here -->
+                        <tr id="emptyHistory" class="text-slate-400 dark:text-slate-500 text-center">
+                            <td colspan="5" class="py-8 text-xs">
+                                <i data-lucide="database-backup" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
+                                尚無暫存紀錄，點擊「紀錄此筆」可儲存比對
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Custom Dialog / Toast (Non-alert) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 text-sm z-50 transition-all opacity-0 pointer-events-none scale-95">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+        <span id="toastMessage">複製成功！</span>
+    </div>
+
+    <!-- Script logic -->
+    <script>
+        // DOM Elements
+        const themeToggle = document.getElementById('themeToggle');
+        const btnModeDate = document.getElementById('btnModeDate');
+        const btnModeDirect = document.getElementById('btnModeDirect');
+        const dateRangeInputs = document.getElementById('dateRangeInputs');
+        const directInputs = document.getElementById('directInputs');
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+        const manualYearsInput = document.getElementById('manualYears');
+        const manualMonthsInput = document.getElementById('manualMonths');
+        
+        const toggleAdvance = document.getElementById('toggleAdvance');
+        const advanceChevron = document.getElementById('advanceChevron');
+        const advancePanel = document.getElementById('advancePanel');
+        const deductMonthsInput = document.getElementById('deductMonths');
+        const extraPointsInput = document.getElementById('extraPoints');
+
+        const resultScore = document.getElementById('resultScore');
+        const resultYearText = document.getElementById('resultYearText');
+        const formulaStep1 = document.getElementById('formulaStep1');
+        const formulaStep2 = document.getElementById('formulaStep2');
+        const formulaStep3 = document.getElementById('formulaStep3');
+        const exemptionNotice = document.getElementById('exemptionNotice');
+
+        const btnSave = document.getElementById('btnSave');
+        const btnCopy = document.getElementById('btnCopy');
+        const btnClearHistory = document.getElementById('btnClearHistory');
+        const historyList = document.getElementById('historyList');
+        const emptyHistory = document.getElementById('emptyHistory');
+
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+
+        // State variables
+        let calculationMode = 'date'; // 'date' or 'direct'
+        let currentResult = { years: 0, months: 0, decimalYears: 0, score: 0, label: '', exemptStatus: false, exemptList: [] };
+        let historyRecords = [];
+
+        // Dark/Light Theme Switcher
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+        });
+
+        // Toggle Advance Inputs
+        toggleAdvance.addEventListener('click', () => {
+            const isHidden = advancePanel.classList.contains('hidden');
+            if (isHidden) {
+                advancePanel.classList.remove('hidden');
+                advanceChevron.style.transform = 'rotate(90deg)';
+            } else {
+                advancePanel.classList.add('hidden');
+                advanceChevron.style.transform = 'rotate(0deg)';
+            }
+        });
+
+        // Mode Switching
+        btnModeDate.addEventListener('click', () => {
+            calculationMode = 'date';
+            btnModeDate.className = "flex-1 py-2 text-sm font-medium rounded-lg bg-white dark:bg-slate-800 shadow-sm text-primary-600 dark:text-primary-100 transition-all";
+            btnModeDirect.className = "flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 transition-all";
+            dateRangeInputs.classList.remove('hidden');
+            directInputs.classList.add('hidden');
+            calculate();
+        });
+
+        btnModeDirect.addEventListener('click', () => {
+            calculationMode = 'direct';
+            btnModeDirect.className = "flex-1 py-2 text-sm font-medium rounded-lg bg-white dark:bg-slate-800 shadow-sm text-primary-600 dark:text-primary-100 transition-all";
+            btnModeDate.className = "flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 transition-all";
+            directInputs.classList.remove('hidden');
+            dateRangeInputs.classList.add('hidden');
+            calculate();
+        });
+
+        // Toggle checkbox on clicking container
+        window.toggleCheck = function(id) {
+            const checkbox = document.getElementById(id);
+            checkbox.checked = !checkbox.checked;
+            checkExemptions();
+        }
+
+        // Check if any exemption is selected
+        window.checkExemptions = function() {
+            const checkedBoxes = [];
+            const labels = {
+                'ex1': '父母雙方年滿65歲同住',
+                'ex2': '家屬特殊醫療/長照',
+                'ex3': '兩人含以上在營服役',
+                'ex4': '獨自撫養未成年子女',
+                'ex5': '家屬已在外島服務'
+            };
+
+            for (let key in labels) {
+                if (document.getElementById(key).checked) {
+                    checkedBoxes.push(labels[key]);
+                }
+            }
+
+            if (checkedBoxes.length > 0) {
+                exemptionNotice.classList.remove('hidden');
+                currentResult.exemptStatus = true;
+                currentResult.exemptList = checkedBoxes;
+            } else {
+                exemptionNotice.classList.add('hidden');
+                currentResult.exemptStatus = false;
+                currentResult.exemptList = [];
+            }
+            
+            // Recalculate to align the internal data
+            calculate();
+        };
+
+        // Set Quarter Quick Select
+        window.setQuarter = function(month) {
+            const endVal = endDateInput.value;
+            let targetYear = 2025;
+            if (endVal) {
+                targetYear = new Date(endVal).getFullYear();
+            }
+            
+            let day = 30;
+            if (month === 3 || month === 12) {
+                day = 31;
+            }
+            
+            const monthStr = String(month).padStart(2, '0');
+            const dayStr = String(day).padStart(2, '0');
+            endDateInput.value = `${targetYear}-${monthStr}-${dayStr}`;
+            calculate();
+        };
+
+        // Date Range Difference logic
+        function calculateDiffInYearsAndMonths(startDate, endDate) {
+            let start = new Date(startDate);
+            let end = new Date(endDate);
+
+            if (start > end) {
+                const temp = start;
+                start = end;
+                end = temp;
+            }
+
+            let years = end.getFullYear() - start.getFullYear();
+            let months = end.getMonth() - start.getMonth();
+            let days = end.getDate() - start.getDate();
+
+            if (days < 0) {
+                months -= 1;
+                const prevMonth = new Date(end.getFullYear(), end.getMonth(), 0).getDate();
+                days += prevMonth;
+            }
+
+            if (months < 0) {
+                years -= 1;
+                months += 12;
+            }
+
+            return { years, months };
+        }
+
+        // Main calculation logic
+        function calculate() {
+            let years = 0;
+            let months = 0;
+            let label = '';
+
+            if (calculationMode === 'date') {
+                const startVal = startDateInput.value;
+                const endVal = endDateInput.value;
+                if (!startVal || !endVal) return;
+
+                const diff = calculateDiffInYearsAndMonths(startVal, endVal);
+                years = diff.years;
+                months = diff.months;
+
+                const sDate = new Date(startVal);
+                const eDate = new Date(endVal);
+                const rocStart = `${sDate.getFullYear() - 1911}.${sDate.getMonth() + 1}`;
+                const rocEnd = `${eDate.getFullYear() - 1911}.${eDate.getMonth() + 1}`;
+                label = `${rocStart} 至 ${rocEnd}`;
+            } else {
+                years = parseInt(manualYearsInput.value) || 0;
+                months = parseInt(manualMonthsInput.value) || 0;
+                label = `手動輸入 ${years}年${months}月`;
+            }
+
+            // Advance settings
+            const deductMonths = parseInt(deductMonthsInput.value) || 0;
+            const extraPoints = parseFloat(extraPointsInput.value) || 0;
+
+            // Apply deductions
+            let totalMonths = (years * 12) + months - deductMonths;
+            if (totalMonths < 0) totalMonths = 0;
+
+            years = Math.floor(totalMonths / 12);
+            months = totalMonths % 12;
+
+            // Apply formula: 
+            const rawDecimalYears = years + (months / 12);
+            const roundedDecimalYears = Math.round(rawDecimalYears * 10000) / 10000;
+            
+            let calculatedScore = roundedDecimalYears * 5000;
+            calculatedScore += extraPoints;
+            const finalScore = Math.round(calculatedScore * 10000) / 10000;
+
+            // Update state
+            currentResult.years = years;
+            currentResult.months = months;
+            currentResult.decimalYears = roundedDecimalYears;
+            currentResult.score = finalScore;
+            currentResult.label = label;
+            currentResult.deduct = deductMonths;
+            currentResult.extra = extraPoints;
+
+            // Update UI Elements
+            resultScore.textContent = finalScore.toLocaleString('zh-TW', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+            
+            let extraText = '';
+            if (deductMonths > 0) extraText += ` (已扣除 ${deductMonths} 個月)`;
+            if (extraPoints !== 0) extraText += ` (微調：${extraPoints > 0 ? '+' : ''}${extraPoints}分)`;
+
+            resultYearText.textContent = `計：${years} 年 ${months} 月${extraText} (等同 ${roundedDecimalYears.toFixed(4)} 年資)`;
+
+            // Formula break down text updates
+            formulaStep1.textContent = `${years} 年 ${months} 月`;
+            formulaStep2.textContent = `${years} + (${months} ÷ 12) = ${roundedDecimalYears.toFixed(4)} 年`;
+            
+            let step3Str = `${roundedDecimalYears.toFixed(4)} × 5000`;
+            if (extraPoints !== 0) {
+                step3Str += ` ${extraPoints > 0 ? '+' : ''} ${extraPoints}`;
+            }
+            step3Str += ` = ${finalScore.toFixed(4)}`;
+            formulaStep3.textContent = step3Str;
+        }
+
+        // Show toast feedback
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'scale-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'scale-100');
+                toast.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+            }, 2500);
+        }
+
+        // Copy Result to clipboard
+        btnCopy.addEventListener('click', () => {
+            let exemptText = '';
+            if (currentResult.exemptStatus) {
+                exemptText = `\n⚠️ 【暫緩交流資格已符合】\n符合條件：${currentResult.exemptList.join('、')}`;
+            }
+
+            const textToCopy = `【本外島資積分與交流結算】\n期間/項目：${currentResult.label}\n折算年資：${currentResult.years}年${currentResult.months}月 (${currentResult.decimalYears.toFixed(4)}年)\n總積分：${currentResult.score.toFixed(4)} 分${exemptText}\n(依1年5000分公式計算，加總四捨五入至小數點第四位)`;
+            
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast("結果與暫緩資格已複製至剪貼簿！");
+            } catch (err) {
+                showToast("複製失敗，請手動複製。");
+            }
+            
+            document.body.removeChild(textArea);
+        });
+
+        // Save Record to historical comparison
+        btnSave.addEventListener('click', () => {
+            const newRecord = {
+                id: Date.now(),
+                label: currentResult.label,
+                years: currentResult.years,
+                months: currentResult.months,
+                decimalYears: currentResult.decimalYears,
+                score: currentResult.score,
+                exemptStatus: currentResult.exemptStatus,
+                exemptList: [...currentResult.exemptList]
+            };
+
+            historyRecords.unshift(newRecord);
+            updateHistoryUI();
+            showToast("成功暫存一筆紀錄與資格評估！");
+        });
+
+        // Clear History
+        btnClearHistory.addEventListener('click', () => {
+            historyRecords = [];
+            updateHistoryUI();
+            showToast("歷史紀錄已清空。");
+        });
+
+        // Delete single history item
+        window.deleteRecord = function(id) {
+            historyRecords = historyRecords.filter(item => item.id !== id);
+            updateHistoryUI();
+        };
+
+        // Update history table view
+        function updateHistoryUI() {
+            if (historyRecords.length === 0) {
+                emptyHistory.classList.remove('hidden');
+                const rows = historyList.querySelectorAll('tr:not(#emptyHistory)');
+                rows.forEach(r => r.remove());
+                return;
+            }
+
+            emptyHistory.classList.add('hidden');
+            const rows = historyList.querySelectorAll('tr:not(#emptyHistory)');
+            rows.forEach(r => r.remove());
+
+            historyRecords.forEach(record => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors";
+                
+                let exemptBadge = '<span class="text-xs text-slate-400">-</span>';
+                if (record.exemptStatus) {
+                    exemptBadge = `<span class="bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-md text-[10px] font-bold border border-amber-200 dark:border-amber-900 inline-block max-w-[150px] truncate" title="${record.exemptList.join('、')}">符合：${record.exemptList[0]}等</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="py-3 px-2 font-medium text-slate-800 dark:text-slate-200">
+                        ${record.label}
+                    </td>
+                    <td class="py-3 px-2">
+                        ${record.years}年${record.months}月 <span class="text-xs text-slate-400">(${record.decimalYears.toFixed(4)}年)</span>
+                    </td>
+                    <td class="py-3 px-2 text-center">
+                        ${exemptBadge}
+                    </td>
+                    <td class="py-3 px-2 text-right font-bold text-primary-600 dark:text-primary-400">
+                        ${record.score.toLocaleString('zh-TW', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}
+                    </td>
+                    <td class="py-3 px-2 text-center">
+                        <button onclick="deleteRecord(${record.id})" class="text-slate-400 hover:text-red-500 p-1 rounded transition-colors" title="刪除本條">
+                            <i data-lucide="x" class="w-4 h-4 mx-auto"></i>
+                        </button>
+                    </td>
+                `;
+                historyList.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Add event listeners
+        [startDateInput, endDateInput, manualYearsInput, manualMonthsInput, deductMonthsInput, extraPointsInput].forEach(elem => {
+            elem.addEventListener('input', calculate);
+            elem.addEventListener('change', calculate);
+        });
+
+        // Initialize on load
+        window.onload = function() {
+            lucide.createIcons();
+            calculate();
+        };
+    </script>
+</body>
+</html>
